@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tablero del Sol — prototipo digital</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#07070b;color:#eee;font-family:"Segoe UI",system-ui,sans-serif}
+#app{display:flex;height:100vh}
+#boardWrap{flex:1;display:flex;align-items:center;justify-content:center;min-width:0;position:relative}
+#board{width:min(100vh,100%);height:min(100vh,100%);display:block}
+#panel{width:370px;flex:none;background:#12121a;border-left:1px solid #2a2a38;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;margin:0;color:#f8b043}
+h2{font-size:12px;margin:0 0 8px;text-transform:uppercase;letter-spacing:1px;color:#9a9ab0}
+section{background:#181822;border:1px solid #262634;border-radius:10px;padding:12px}
+button{background:#f39a42;color:#1a0d05;border:none;border-radius:8px;padding:10px 12px;font-weight:700;font-size:14px;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.1)}
+button:disabled{background:#33333f;color:#77778a;cursor:default}
+button.secondary{background:#2c2c3c;color:#eee}
+button.secondary:disabled{color:#666}
+select,input[type=text]{background:#1f1f2b;color:#eee;border:1px solid #383848;border-radius:6px;padding:6px 8px;font-size:14px}
+input[type=text]{flex:1}
+.row{display:flex;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:8px}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #000}
+.dice{display:flex;gap:22px;justify-content:center;margin-bottom:10px}
+.dieBox{text-align:center;font-size:12px;color:#aaa}
+.die{width:84px;height:84px;background:#fff;border-radius:14px;margin:0 auto 6px;position:relative;box-shadow:0 4px 0 #a9a9a9;color:#111}
+.die.dir{display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:800;font-size:28px;line-height:1}
+.die .q{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;color:#bbb;font-weight:800}
+.pip{position:absolute;width:15px;height:15px;background:#111;border-radius:50%;transform:translate(-50%,-50%)}
+#hint{font-size:13px;color:#ddd;min-height:36px;margin-top:8px;line-height:1.4}
+#turnBox{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;margin-bottom:10px}
+#players .p{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid #22222e}
+#players .p.cur{font-weight:700}
+#players .tag{margin-left:auto;font-size:11px;color:#aaa;text-align:right}
+#log{font-size:12px;color:#bbb;max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+#log div:first-child{color:#fff}
+.legend{font-size:12.5px;color:#ccc;line-height:1.5}
+.legend svg{vertical-align:middle;margin-right:6px}
+#toast{position:absolute;top:24px;left:50%;transform:translateX(-50%) translateY(-20px);background:#fff3c4;color:#3a2300;font-weight:700;padding:12px 20px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;box-shadow:0 6px 20px #0008}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#win{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:5}
+#win.show{display:flex}
+#win div{background:#1b1b26;border:2px solid #f8b043;border-radius:16px;padding:30px 40px;text-align:center}
+#win h3{font-size:26px;margin:0 0 16px;color:#f8b043}
+.token{transition:transform .22s ease,opacity .4s}
+.token .ring{display:none;fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:6 5;animation:dash 1s linear infinite}
+.token.active .ring{display:block}
+@keyframes dash{to{stroke-dashoffset:-22}}
+.st rect{transition:stroke .2s,stroke-width .2s}
+.st.dirOn rect{stroke:#ffd23f;stroke-width:9}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:6}
+#modal.show{display:flex}
+#modal .box{background:#1b1b26;border:2px solid #f8b043;border-radius:16px;padding:22px 26px;max-width:430px;text-align:center}
+#modal h3{margin:0 0 12px;color:#f8b043}
+#mText{font-size:14px;color:#ddd;margin-bottom:16px;line-height:1.45}
+#mBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#mBtns button{min-width:48px}
+.card{border:3px solid;border-radius:12px;padding:10px 12px;margin:0 auto 12px;background:#101018;text-align:left;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.card b{font-size:16px}
+.hand{margin-bottom:10px}
+.hand .who{display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:6px 9px;border-radius:7px;color:#111 !important}
+.chip:disabled{opacity:.35}
+#cardList div{margin:3px 0}
+label.small{font-size:12px;color:#aaa;display:flex;gap:6px;align-items:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="boardWrap">
+    <svg id="board" viewBox="-1000 -1000 2000 2000"></svg>
+    <div id="toast"></div>
+  </div>
+  <aside id="panel">
+    <h1>Tablero del Sol · prototipo</h1>
+
+    <section id="setup" class="col">
+      <h2>Nueva partida</h2>
+      <div class="row">Jugadores:
+        <select id="nPlayers"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+      </div>
+      <div id="names" class="col"></div>
+      <button id="btnStart">Comenzar</button>
+    </section>
+
+    <section id="game" style="display:none">
+      <div id="turnBox"><span class="dot" id="turnDot"></span><span id="turnName"></span></div>
+      <div class="dice">
+        <div class="dieBox"><div class="die" id="dieM"></div>Movimiento</div>
+        <div class="dieBox"><div class="die dir" id="dieD"></div>Dirección</div>
+      </div>
+      <div class="col">
+        <button id="btnRoll">Lanzar dados <small>(espacio)</small></button>
+        <div class="row">
+          <button class="secondary" id="rrM" style="flex:1">Re-tirar movimiento</button>
+          <button class="secondary" id="rrD" style="flex:1">Re-tirar dirección</button>
+        </div>
+        <button id="btnMove">Mover <small>(espacio)</small></button>
+      </div>
+      <div id="hint"></div>
+      <label class="small"><input type="checkbox" id="manual"> Dados manuales (para probar)
+        <select id="manM"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+        <select id="manD"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+      </label>
+    </section>
+
+    <section id="cardsSec" style="display:none">
+      <h2>Cartas guardadas <span id="deckInfo" style="float:right;text-transform:none;letter-spacing:0"></span></h2>
+      <div id="hands"></div>
+      <div style="font-size:11px;color:#888;margin-top:6px">Las cartas se activan cuando se pueden usar. «Interferencia» la usan otros jugadores tras el lanzamiento del jugador de turno. «Emisión estimulada» se ofrece al caer en un átomo y «Entrelazamiento» cuando otro jugador termina de mover.</div>
+    </section>
+
+    <section id="playersSec" style="display:none">
+      <h2>Jugadores</h2>
+      <div id="players"></div>
+    </section>
+
+    <section id="logSec" style="display:none">
+      <h2>Registro</h2>
+      <div id="log"></div>
+    </section>
+
+    <section class="legend">
+      <h2>Reglas (prototipo)</h2>
+      Todos comienzan en el <b>núcleo</b>. Se lanzan dos dados: <b>movimiento</b> (cuántas casillas) y <b>dirección</b> (1–6, según los puestos del borde). Se puede volver a tirar <b>uno</b> de los dos dados.<br>
+      <svg width="22" height="22" viewBox="-20 -20 40 40"><circle r="15" fill="#fbc54a" stroke="#1a1a1a" stroke-width="3"/><text y="7" text-anchor="middle" font-size="20" font-weight="700">?</text></svg>Pasar por aquí: tomas una carta (por definir).<br>
+      <svg width="22" height="22" viewBox="-20 -20 40 40"><circle r="15" fill="#f0743a" stroke="#1a1a1a" stroke-width="3"/><circle r="4"/><circle cx="-11" cy="10" r="4"/></svg>Caer en un átomo: pierdes el siguiente turno.<br>
+      <svg width="22" height="22" viewBox="-20 -20 40 40"><circle r="19" fill="#f0743a"/><path d="M -14 -4 L 4 -4 L 4 -11 L 16 0 L 4 11 L 4 4 L -14 4 Z"/></svg>Convección: al final de <i>cada</i> turno (de cualquier jugador), quien esté en una flecha avanza 1 casilla en su sentido.<br>
+      <b>Gana</b> quien salga del Sol por el borde (supuesto provisional).
+      <h2 style="margin-top:12px">Cartas</h2>
+      <div id="cardList"></div>
+      <div style="margin-top:8px"><button class="secondary" id="btnRestart" style="display:none">Reiniciar partida</button></div>
+    </section>
+  </aside>
+</div>
+<div id="modal"><div class="box"><h3 id="mTitle"></h3><div id="mText"></div><div id="mBtns"></div></div></div>
+<div id="win"><div><h3 id="winText"></h3><button id="btnAgain">Nueva partida</button></div></div>
+
+<script>
+// ---------- Utilidades ----------
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function lerpColor(a, b, t) {
+  const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16));
+  const pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
+  return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(',') + ')';
+}
+
+// ---------- Geometría del tablero (hexágonos de punta plana) ----------
+const S = 38, SQ3 = Math.sqrt(3);
+const R_SUN = 22 * S, R_RAD = 15 * S, R_CORE = 2 * S;
+// Direcciones 1..6 = puestos del borde: 1 arriba, 2 arriba-derecha, 3 abajo-derecha, 4 abajo, 5 abajo-izquierda, 6 arriba-izquierda
+const DIRS = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]];
+const px = (q, r) => ({ x: 1.5 * S * q, y: SQ3 * S * (r + q / 2) });
+const DIR_VEC = DIRS.map(([q, r]) => {
+  const p = px(q, r), l = Math.hypot(p.x, p.y);
+  return { x: p.x / l, y: p.y / l, ang: Math.atan2(p.y, p.x) * 180 / Math.PI };
+});
+const key = (q, r) => q + ',' + r;
+const ZONE_NAME = { core: 'Núcleo', rad: 'Zona radiativa', conv: 'Zona convectiva' };
+
+const cells = new Map();
+for (let q = -18; q <= 18; q++) for (let r = -26; r <= 26; r++) {
+  const p = px(q, r), d = Math.hypot(p.x, p.y);
+  if (d > R_SUN) continue;
+  const zone = d <= R_CORE ? 'core' : d <= R_RAD ? 'rad' : 'conv';
+  cells.set(key(q, r), { q, r, x: p.x, y: p.y, d, zone, type: 'empty', dir: null });
+}
+
+// Casillas especiales (semilla fija => mismo tablero siempre)
+const rand = mulberry32(20261202);
+for (const c of cells.values()) if (c.zone === 'rad' && rand() < 0.2) c.type = 'q';
+
+// Zona convectiva: las flechas forman CICLOS cerrados (anillos hexagonales).
+// Cada flecha apunta siempre a otra flecha del mismo ciclo.
+function ringCells(c, k) {           // anillo de radio k en sentido horario: [{key, step}]
+  const out = [];
+  let q = c.q + DIRS[4][0] * k, r = c.r + DIRS[4][1] * k;
+  for (let i = 0; i < 6; i++) for (let j = 0; j < k; j++) {
+    out.push({ key: key(q, r), step: i });
+    q += DIRS[i][0]; r += DIRS[i][1];
+  }
+  return out;
+}
+const used = new Set();
+const cycles = [];
+const convCells = [...cells.values()].filter(c => c.zone === 'conv')
+  .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+for (const k of [2, 1]) {            // primero ciclos grandes, luego pequeños para rellenar
+  for (const c of convCells) {
+    const ring = ringCells(c, k);
+    const all = [c.q + ',' + c.r, ...ring.map(o => o.key)];
+    if (all.some(kk => !cells.has(kk) || cells.get(kk).zone !== 'conv' || used.has(kk))) continue;
+    all.forEach(kk => used.add(kk));
+    cycles.push({ center: c, ring });
+  }
+}
+cycles.sort((a, b) => Math.atan2(a.center.y, a.center.x) - Math.atan2(b.center.y, b.center.x));
+cycles.forEach((cy, idx) => {
+  const clockwise = idx % 2 === 0;   // ciclos vecinos giran en sentidos opuestos
+  const n = cy.ring.length;
+  cy.ring.forEach((o, i) => {
+    const c = cells.get(o.key);
+    c.type = 'arrow';
+    c.dir = clockwise ? o.step : (cy.ring[(i - 1 + n) % n].step + 3) % 6;
+  });
+  if (rand() < 0.5) cy.center.type = 'atom';
+});
+for (const c of convCells) if (c.type === 'empty' && !used.has(key(c.q, c.r)) && rand() < 0.3) c.type = 'atom';
+
+// ---------- Dibujo ----------
+const svg = $('board');
+const deco = mulberry32(7);
+function hexPts(x, y, s) {
+  let pts = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; pts.push((x + s * Math.cos(a)).toFixed(1) + ',' + (y + s * Math.sin(a)).toFixed(1)); }
+  return pts.join(' ');
+}
+function buildBoard() {
+  const defs = el('defs', {}, svg);
+  const rg = el('radialGradient', { id: 'glow' }, defs);
+  el('stop', { offset: '82%', 'stop-color': '#ff6a2a', 'stop-opacity': '.45' }, rg);
+  el('stop', { offset: '100%', 'stop-color': '#ff6a2a', 'stop-opacity': '0' }, rg);
+  const circlePath = (id, r) => el('path', { id, d: `M 0 ${-r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 ${-r}` }, defs);
+  circlePath('pRad', R_RAD - 24);
+  circlePath('pConv', R_SUN + 34);
+
+  el('rect', { x: -1000, y: -1000, width: 2000, height: 2000, fill: '#0b0b0f' }, svg);
+  for (const r of [890, 985]) el('circle', { r, fill: 'none', stroke: '#2b2b33', 'stroke-width': 2 }, svg);
+  for (let i = 0; i < 90; i++) {
+    const x = deco() * 2000 - 1000, y = deco() * 2000 - 1000;
+    if (Math.hypot(x, y) < R_SUN + 60) continue;
+    el('circle', { cx: x, cy: y, r: deco() * 2.2 + 0.8, fill: '#c9b27a', opacity: .55 }, svg);
+  }
+  el('circle', { cx: -800, cy: -760, r: 32, fill: '#e5654a' }, svg);
+  el('circle', { cx: 815, cy: -800, r: 52, fill: '#7d9fd6' }, svg);
+  el('circle', { cx: 905, cy: -470, r: 40, fill: '#1fa58f' }, svg);
+  el('circle', { cx: -830, cy: 820, r: 40, fill: '#f6b23f' }, svg);
+  el('circle', { r: R_SUN + 70, fill: 'url(#glow)' }, svg);
+
+  const gHex = el('g', {}, svg);
+  for (const c of cells.values()) {
+    let fill;
+    if (c.zone === 'core') fill = '#ffe2a8';
+    else if (c.zone === 'rad') fill = lerpColor('#fcc24c', '#f7ae38', (c.d - R_CORE) / (R_RAD - R_CORE));
+    else fill = lerpColor('#f29440', '#e03c2e', (c.d - R_RAD) / (R_SUN - R_RAD));
+    el('polygon', { points: hexPts(c.x, c.y, S), fill, stroke: '#5a2410', 'stroke-opacity': .55, 'stroke-width': 1.6 }, gHex);
+  }
+
+  const gSym = el('g', { 'pointer-events': 'none' }, svg);
+  for (const c of cells.values()) {
+    if (c.type === 'q') {
+      const g = el('g', { transform: `translate(${c.x},${c.y})` }, gSym);
+      el('circle', { r: 16, fill: 'rgba(255,255,255,.18)', stroke: '#1a1a1a', 'stroke-width': 3 }, g);
+      el('text', { y: 8, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#1a1a1a' }, g).textContent = '?';
+    } else if (c.type === 'atom') {
+      const g = el('g', { transform: `translate(${c.x},${c.y})` }, gSym);
+      el('circle', { r: 15, fill: 'none', stroke: '#1a1a1a', 'stroke-width': 3 }, g);
+      el('circle', { r: 4.5, fill: '#1a1a1a' }, g);
+      el('circle', { cx: -11, cy: 10, r: 4.5, fill: '#1a1a1a' }, g);
+    } else if (c.type === 'arrow') {
+      el('path', { d: 'M -15 -4 L 5 -4 L 5 -11 L 18 0 L 5 11 L 5 4 L -15 4 Z', fill: '#1d1d1d',
+        transform: `translate(${c.x},${c.y}) rotate(${DIR_VEC[c.dir].ang})` }, gSym);
+    }
+  }
+
+  const labelStyle = { 'font-family': 'Impact, "Arial Narrow", sans-serif', 'letter-spacing': 3, 'text-anchor': 'middle' };
+  const tRad = el('text', { ...labelStyle, 'font-size': 26, fill: '#5a2a05', opacity: .55, 'pointer-events': 'none' }, svg);
+  const tConv = el('text', { ...labelStyle, 'font-size': 30, fill: '#e2523a', 'pointer-events': 'none' }, svg);
+  for (const off of ['8%', '41.5%', '75%']) {
+    el('textPath', { href: '#pRad', startOffset: off }, tRad).textContent = 'ZONA RADIATIVA';
+    el('textPath', { href: '#pConv', startOffset: off }, tConv).textContent = 'ZONA CONVECTIVA';
+  }
+
+  // Puestos 1..6 (indican la dirección)
+  for (let i = 0; i < 6; i++) {
+    const g = el('g', { class: 'st', id: 'st' + i, transform: `rotate(${DIR_VEC[i].ang + 90}) translate(0,-938)` }, svg);
+    el('rect', { x: -190, y: -38, width: 380, height: 76, rx: 16, fill: '#101014', stroke: '#fff', 'stroke-width': 4 }, g);
+    el('text', { x: -130, y: 18, 'text-anchor': 'middle', 'font-size': 52, 'font-weight': 800, fill: '#fff' }, g).textContent = i + 1;
+    el('circle', { id: 'stDot' + i, cx: -60, cy: 0, r: 14, fill: 'none' }, g);
+    el('text', { id: 'stName' + i, x: 50, y: 10, 'text-anchor': 'middle', 'font-size': 28, fill: '#ddd' }, g);
+  }
+  el('g', { id: 'preview', 'pointer-events': 'none' }, svg);
+  el('g', { id: 'tokens' }, svg);
+}
+buildBoard();
+
+// ---------- Estado del juego ----------
+const COLORS = ['#2f7bff', '#27c46b', '#a259ff', '#ffffff', '#ff3d9a', '#19d3d3'];
+let G = null, tokenEls = [];
+const cur = () => G.players[G.turn];
+
+// ---------- Cartas ----------
+// kept: true = se guarda en la mano; false = efecto inmediato. count = copias en el mazo.
+const CARD_TYPES = {
+  interf: { name: 'Interferencia',     kept: true,  count: 4, color: '#5dade2', desc: 'En el turno de otro jugador, después de que lance, cambia uno de sus dados al valor que elijas.' },
+  copia:  { name: 'Entrelazamiento',      kept: true,  count: 4, color: '#58d68d', desc: 'Cuando otro jugador termina de mover, copia ese mismo movimiento (movimiento y dirección) con tu fotón. Se ofrece automáticamente.' },
+  reflex: { name: 'Reflexión',         kept: true,  count: 4, color: '#f5b041', desc: 'En tu turno, después de lanzar, invierte tu dirección (1↔4, 2↔5, 3↔6).' },
+  escudo: { name: 'Emisión estimulada',            kept: true,  count: 4, color: '#c39bd3', desc: 'Evita una absorción: si caes en un átomo, no pierdes el turno. Se ofrece automáticamente.' },
+  robo:   { name: 'Absorción forzada', kept: true,  count: 3, color: '#ec7063', desc: 'En tu turno, haz que otro jugador pierda su próximo turno.' },
+  cambio: { name: 'Intercambio',       kept: false, count: 3, color: '#48c9b0', desc: 'Inmediata: tira un dado; si sale el número de otro jugador, intercambias posición con él.' },
+  electron: { name: 'Dispersión por electrones',        kept: false, count: 4, color: '#f4d03f', desc: 'Inmediata: si aún te quedan movimientos, tira de inmediato el dado de dirección y sigue avanzando hacia la nueva dirección.' },
+  opac:   { name: 'Alta opacidad',     kept: false, count: 3, color: '#dc7633', desc: 'Inmediata: los demás jugadores avanzan la mitad (redondeando hacia arriba) hasta que saquen un 6 en el dado de movimiento.' },
+};
+function newDeck() {
+  const d = [];
+  for (const t in CARD_TYPES) for (let i = 0; i < CARD_TYPES[t].count; i++) d.push(t);
+  for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+function drawFromDeck() {
+  if (!G.deck.length) { G.deck = newDeck(); log('Se baraja un mazo nuevo.'); }
+  return G.deck.pop();
+}
+const cardHTML = t => `<div class="card" style="border-color:${CARD_TYPES[t].color}"><b style="color:${CARD_TYPES[t].color}">${CARD_TYPES[t].name}</b><span>${CARD_TYPES[t].desc}</span></div>`;
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let modalOpen = false;
+function ask(title, html, options) {
+  return new Promise(res => {
+    modalOpen = true;
+    $('mTitle').textContent = title; $('mText').innerHTML = html;
+    const b = $('mBtns'); b.innerHTML = '';
+    for (const o of options) {
+      const bt = document.createElement('button');
+      bt.textContent = o.label;
+      if (o.secondary) bt.className = 'secondary';
+      if (o.color) bt.style.background = o.color;
+      bt.onclick = () => { $('modal').classList.remove('show'); modalOpen = false; res(o.value); };
+      b.appendChild(bt);
+    }
+    $('modal').classList.add('show');
+  });
+}
+
+const effSteps = p => (p.slowed && G.dice.m !== 6) ? Math.ceil(G.dice.m / 2) : G.dice.m;
+const others = p => G.players.filter(q => q !== p && !q.out);
+
+function canPlay(p, t) {
+  if (!G || G.busy || modalOpen || G.phase === 'over' || p.out) return false;
+  const mine = p === cur();
+  switch (t) {
+    case 'reflex': return mine && G.phase === 'decide';
+    case 'robo':   return mine && (G.phase === 'roll' || G.phase === 'decide') && others(p).some(q => !q.skip);
+    case 'interf': return !mine && G.phase === 'decide';
+    default:       return false; // emisión estimulada y entrelazamiento se ofrecen automáticamente en su momento
+  }
+}
+function removeCard(p, t) { p.hand.splice(p.hand.indexOf(t), 1); }
+
+async function playCard(p, t) {
+  if (!canPlay(p, t)) return;
+  G.busy = true; updateUI();
+  const name = CARD_TYPES[t].name;
+  let used = true;
+  if (t === 'reflex') {
+    const old = G.dice.d; G.dice.d = ((G.dice.d - 1 + 3) % 6) + 1;
+    log(`${p.name} usa «${name}»: dirección ${old} → ${G.dice.d}.`);
+  } else if (t === 'robo') {
+    const targets = others(p).filter(q => !q.skip);
+    const tgt = await ask(`${p.name}: ${name}`, cardHTML(t) + '¿Quién pierde su próximo turno?',
+      [...targets.map(q => ({ label: q.name, value: q, color: q.color })), { label: 'Cancelar', value: null, secondary: true }]);
+    if (tgt) { tgt.skip = true; log(`${p.name} usa «${name}»: ${tgt.name} pierde su próximo turno.`); }
+    else used = false;
+  } else if (t === 'interf') {
+    const v = cur();
+    const w = await ask(`${p.name}: ${name}`, cardHTML(t) + `¿Qué dado de <b>${esc(v.name)}</b> quieres cambiar?<br>Ahora: movimiento ${G.dice.m}, dirección ${G.dice.d}.`,
+      [{ label: 'Movimiento', value: 'm' }, { label: 'Dirección', value: 'd' }, { label: 'Cancelar', value: null, secondary: true }]);
+    if (w) {
+      const val = await ask(`${p.name}: ${name}`, `Nuevo valor para el dado de ${w === 'm' ? 'movimiento' : 'dirección'}:`,
+        [1, 2, 3, 4, 5, 6].map(n => ({ label: String(n), value: n })));
+      log(`${p.name} usa «${name}»: cambia el dado de ${w === 'm' ? 'movimiento' : 'dirección'} de ${v.name} de ${G.dice[w]} a ${val}.`);
+      G.dice[w] = val;
+    } else used = false;
+  }
+  if (used) { removeCard(p, t); toast(`${p.name} usa «${name}»`); }
+  G.busy = false; updateUI();
+}
+
+async function absorb(p, how) {
+  if (p.hand.includes('escudo')) {
+    const use = await ask(`${p.name} ${how} un átomo`, cardHTML('escudo') + '¿Usar Emisión estimulada para no perder el turno?',
+      [{ label: 'Usar Emisión estimulada', value: true, color: CARD_TYPES.escudo.color }, { label: 'No usar', value: false, secondary: true }]);
+    if (use) { removeCard(p, 'escudo'); log(`${p.name} usa «Emisión estimulada» y evita la absorción.`); updateUI(); return; }
+  }
+  p.skip = true;
+  log(`${p.name} ${how} un átomo: pierde el próximo turno.`); toast(`${p.name} pierde un turno`);
+}
+
+async function resolvePending() {
+  while (G.pending.length && G.phase !== 'over') {
+    const { p, t } = G.pending.shift();
+    if (t === 'cambio') {
+      await ask(`${p.name}: Intercambio`, cardHTML(t) + 'Tira el dado: si sale el número de otro jugador, intercambian posiciones.', [{ label: 'Tirar dado', value: 1 }]);
+      const n = 1 + Math.floor(Math.random() * 6), tgt = G.players[n - 1];
+      let msg;
+      if (tgt && tgt !== p && !tgt.out) {
+        [p.pos, tgt.pos] = [tgt.pos, p.pos];
+        msg = `Salió ${n}: ${p.name} intercambia posición con ${tgt.name}.`;
+      } else msg = `Salió ${n}: ${tgt === p ? 'es tu propio número' : 'no hay jugador con ese número'}, no pasa nada.`;
+      log(msg); renderTokens(); updateUI();
+      await ask('Intercambio', esc(msg), [{ label: 'OK', value: 1 }]);
+    } else if (t === 'opac') {
+      const os = others(p);
+      os.forEach(q => q.slowed = true);
+      const msg = os.length ? `${os.map(q => q.name).join(', ')} avanzan la mitad hasta sacar un 6 de movimiento.` : 'No hay otros jugadores afectados.';
+      log(`«Alta opacidad» de ${p.name}: ${msg}`); updateUI();
+      await ask(`${p.name}: Alta opacidad`, cardHTML(t) + esc(msg), [{ label: 'OK', value: 1 }]);
+    }
+  }
+}
+
+function computePath(start, dirIdx, steps) {
+  const [dq, dr] = DIRS[dirIdx];
+  let c = cells.get(start); const keys = [];
+  for (let i = 0; i < steps; i++) {
+    const k = key(c.q + dq, c.r + dr);
+    if (!cells.has(k)) return { keys, out: true };
+    keys.push(k); c = cells.get(k);
+  }
+  return { keys, out: false };
+}
+
+function log(msg) {
+  const d = document.createElement('div'); d.textContent = msg;
+  $('log').prepend(d);
+  while ($('log').children.length > 80) $('log').lastChild.remove();
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function renderTokens() {
+  const groups = {};
+  G.players.forEach(p => { if (!p.out) (groups[p.pos] ??= []).push(p); });
+  for (const p of G.players) {
+    const g = tokenEls[p.i];
+    g.classList.toggle('active', p.i === G.turn && G.phase !== 'over');
+    if (p.out) continue;
+    const arr = groups[p.pos], n = arr.length, idx = arr.indexOf(p), c = cells.get(p.pos);
+    let ox = 0, oy = 0;
+    if (n > 1) { const a = idx / n * 2 * Math.PI - Math.PI / 2; ox = Math.cos(a) * 14; oy = Math.sin(a) * 14; }
+    g.style.transform = `translate(${c.x + ox}px,${c.y + oy}px)`;
+  }
+}
+
+function renderPreview() {
+  const gp = $('preview'); gp.innerHTML = '';
+  $('hint').textContent = '';
+  if (!G || G.phase !== 'decide') return;
+  const p = cur(), steps = effSteps(p), path = computePath(p.pos, G.dice.d - 1, steps);
+  let qs = 0;
+  path.keys.forEach((k, i) => {
+    const c = cells.get(k); if (c.type === 'q') qs++;
+    el('polygon', { points: hexPts(c.x, c.y, S * 0.9), fill: p.color, 'fill-opacity': .4,
+      stroke: i === path.keys.length - 1 && !path.out ? '#fff' : 'none', 'stroke-width': 5 }, gp);
+  });
+  let txt = `Avanza ${steps} hacia la dirección ${G.dice.d}.`;
+  if (p.slowed) txt += G.dice.m === 6 ? ' ¡Sacó 6: se libera de la opacidad!' : ` (opacidad: ${G.dice.m} → ${steps}).`;
+  if (path.out) {
+    const last = path.keys.length ? cells.get(path.keys[path.keys.length - 1]) : cells.get(p.pos);
+    const v = DIR_VEC[G.dice.d - 1];
+    el('path', { d: 'M -30 -9 L 10 -9 L 10 -24 L 38 0 L 10 24 L 10 9 L -30 9 Z', fill: '#ffd23f', stroke: '#000', 'stroke-width': 3,
+      transform: `translate(${last.x + v.x * S * 1.8},${last.y + v.y * S * 1.8}) rotate(${v.ang})` }, gp);
+    txt += ' ¡Sale del Sol y gana!';
+  } else {
+    const end = cells.get(path.keys[path.keys.length - 1]);
+    if (end.type === 'atom') txt += p.hand.includes('escudo') ? ' Termina en un átomo (tiene Emisión estimulada).' : ' Termina en un átomo: perderá el próximo turno.';
+    if (end.type === 'arrow') txt += ' Termina en una flecha: la convección lo moverá.';
+  }
+  if (qs) txt += ` Pasa por ${qs} casilla(s) ¿? → ${qs} carta(s).`;
+  if (!G.reroll) txt += ' Puedes re-tirar un dado.';
+  $('hint').textContent = txt;
+}
+
+const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[25, 25], [50, 50], [75, 75]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 22], [72, 22], [28, 50], [72, 50], [28, 78], [72, 78]] };
+function drawMoveDie(v) {
+  const d = $('dieM'); d.innerHTML = '';
+  if (!v) { d.innerHTML = '<span class="q">?</span>'; return; }
+  for (const [x, y] of PIPS[v]) { const p = document.createElement('div'); p.className = 'pip'; p.style.left = x + '%'; p.style.top = y + '%'; d.appendChild(p); }
+}
+function drawDirDie(v) {
+  const d = $('dieD');
+  if (!v) { d.innerHTML = '<span class="q">?</span>'; return; }
+  d.innerHTML = `<div>${v}</div><svg width="40" height="40" viewBox="-20 -20 40 40"><path d="M -14 -4 L 4 -4 L 4 -11 L 16 0 L 4 11 L 4 4 L -14 4 Z" fill="#c0392b" transform="rotate(${DIR_VEC[v - 1].ang})"/></svg>`;
+}
+
+function updateUI() {
+  if (!G) return;
+  const p = cur();
+  $('turnDot').style.background = p.color;
+  $('turnName').textContent = G.phase === 'over' ? 'Partida terminada' : 'Turno de ' + p.name;
+  drawMoveDie(G.dice.m); drawDirDie(G.dice.d);
+  $('btnRoll').disabled = G.busy || G.phase !== 'roll';
+  $('rrM').disabled = $('rrD').disabled = G.busy || G.phase !== 'decide' || G.reroll;
+  $('btnMove').disabled = G.busy || G.phase !== 'decide';
+  for (let i = 0; i < 6; i++) $('st' + i).classList.toggle('dirOn', G.phase === 'decide' && G.dice.d === i + 1);
+  $('players').innerHTML = '';
+  for (const q of G.players) {
+    const div = document.createElement('div');
+    div.className = 'p' + (q.i === G.turn ? ' cur' : '');
+    const st = q.out ? '¡Salió del Sol!' : ZONE_NAME[cells.get(q.pos).zone];
+    div.innerHTML = `<span class="dot" style="background:${q.color}"></span><span></span>
+      <span class="tag">${st}<br>cartas: ${q.hand.length}${q.slowed ? ' · <b style="color:#f0a35e">opacidad</b>' : ''}${q.skip ? ' · <b style="color:#ff7b6b">pierde turno</b>' : ''}</span>`;
+    div.children[1].textContent = q.name;
+    $('players').appendChild(div);
+  }
+  // Manos de cartas
+  $('deckInfo').textContent = `mazo: ${G.deck.length}`;
+  const hands = $('hands'); hands.innerHTML = '';
+  for (const q of G.players) {
+    if (!q.hand.length) continue;
+    const box = document.createElement('div'); box.className = 'hand';
+    box.innerHTML = `<div class="who"><span class="dot" style="background:${q.color}"></span><span></span></div><div class="chips"></div>`;
+    box.querySelector('.who span:last-child').textContent = q.name;
+    const chips = box.querySelector('.chips');
+    const counts = {};
+    q.hand.forEach(t => counts[t] = (counts[t] || 0) + 1);
+    for (const t in counts) {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.style.background = CARD_TYPES[t].color;
+      b.textContent = CARD_TYPES[t].name + (counts[t] > 1 ? ' ×' + counts[t] : '');
+      b.title = CARD_TYPES[t].desc;
+      b.disabled = !canPlay(q, t);
+      b.onclick = () => playCard(q, t);
+      chips.appendChild(b);
+    }
+    hands.appendChild(box);
+  }
+  if (!hands.children.length) hands.innerHTML = '<div style="font-size:12px;color:#888">Nadie tiene cartas guardadas.</div>';
+  renderTokens();
+  renderPreview();
+}
+
+function getVal(w) {
+  return $('manual').checked ? +$(w === 'm' ? 'manM' : 'manD').value : 1 + Math.floor(Math.random() * 6);
+}
+async function animateDice(which) {
+  for (let i = 0; i < 8; i++) {
+    if (which.includes('m')) drawMoveDie(1 + Math.floor(Math.random() * 6));
+    if (which.includes('d')) drawDirDie(1 + Math.floor(Math.random() * 6));
+    await sleep(55);
+  }
+}
+
+async function roll() {
+  if (!G || G.phase !== 'roll' || G.busy) return;
+  G.busy = true; updateUI();
+  await animateDice(['m', 'd']);
+  G.dice.m = getVal('m'); G.dice.d = getVal('d');
+  G.phase = 'decide'; G.busy = false;
+  log(`${cur().name} lanza: movimiento ${G.dice.m}, dirección ${G.dice.d}.`);
+  updateUI();
+}
+async function reroll(w) {
+  if (!G || G.phase !== 'decide' || G.reroll || G.busy) return;
+  G.busy = true; updateUI();
+  await animateDice([w]);
+  G.dice[w] = getVal(w); G.reroll = true; G.busy = false;
+  log(`${cur().name} re-tira ${w === 'm' ? 'movimiento' : 'dirección'}: ${G.dice[w]}.`);
+  updateUI();
+}
+
+async function electronRoll(p, remaining) {
+  await ask(`${p.name}: ¡Dispersión por electrones!`, cardHTML('electron') + `Te quedan <b>${remaining}</b> movimiento(s). Tira el dado de dirección.`,
+    [{ label: 'Tirar dirección', value: 1 }]);
+  await animateDice(['d']);
+  const nd = getVal('d');
+  G.dice.d = nd; drawDirDie(nd);
+  for (let i = 0; i < 6; i++) $('st' + i).classList.toggle('dirOn', nd === i + 1);
+  log(`Dispersión por electrones: ${p.name} cambia de dirección a ${nd} (quedan ${remaining}).`);
+  toast(`Nueva dirección: ${nd}`);
+  await sleep(600);
+  return nd;
+}
+
+async function drawCard(p, why = '', remaining = 0) {
+  const t = drawFromDeck(), ct = CARD_TYPES[t];
+  if (t === 'electron') {
+    log(`${p.name} pasa por ¿?${why} y sufre «Dispersión por electrones»${remaining ? '' : ' (no le quedan movimientos, sin efecto)'}.`);
+    toast(`${p.name}: ¡Dispersión por electrones!`);
+  } else if (ct.kept) {
+    p.hand.push(t);
+    log(`${p.name} pasa por ¿?${why} y guarda «${ct.name}».`);
+    toast(`${p.name} guarda «${ct.name}»`);
+  } else {
+    G.pending.push({ p, t });
+    log(`${p.name} pasa por ¿?${why} y saca «${ct.name}» (inmediata).`);
+    toast(`${p.name}: «${ct.name}» (inmediata)`);
+  }
+  updateUI();
+  await sleep(500);
+  return t;
+}
+
+async function doMove() {
+  if (!G || G.phase !== 'decide' || G.busy) return;
+  const p = cur();
+  G.lastMove = { pi: p.i, m: G.dice.m, d: G.dice.d };
+  G.busy = true; G.phase = 'moving'; updateUI();
+  if (await movePhoton(p, G.dice.m, G.dice.d)) return;
+  // Ventana para «Entrelazamiento»: otros jugadores pueden copiar el movimiento recién resuelto
+  while (G.phase !== 'over') {
+    const holders = G.players.filter(q => q !== p && !q.out && q.hand.includes('copia'));
+    if (!holders.length) break;
+    const lm = G.lastMove;
+    const who = await ask('¿Entrelazamiento?', cardHTML('copia') +
+      `${esc(p.name)} movió con <b>movimiento ${lm.m}</b> y <b>dirección ${lm.d}</b>. ¿Alguien copia ese movimiento con su fotón?`,
+      [...holders.map(q => ({ label: q.name, value: q, color: q.color })), { label: 'Nadie', value: null, secondary: true }]);
+    if (!who) break;
+    removeCard(who, 'copia');
+    log(`${who.name} usa «Entrelazamiento» y copia el movimiento de ${p.name}.`);
+    toast(`${who.name} usa «Entrelazamiento»`);
+    G.dice = { m: lm.m, d: lm.d }; updateUI();
+    if (await movePhoton(who, lm.m, lm.d)) return;
+  }
+  await endTurn();
+  G.busy = false; updateUI();
+}
+
+// Mueve el fotón de p con los valores (m, d). Devuelve true si p sale del Sol (fin de partida).
+async function movePhoton(p, m, d) {
+  const steps = (p.slowed && m !== 6) ? Math.ceil(m / 2) : m;
+  let dir = d - 1, remaining = steps, out = false;
+  if (p.slowed && m === 6) { p.slowed = false; log(`${p.name} saca 6 y se libera de la opacidad.`); }
+  log(`${p.name} avanza ${steps} hacia ${d}.`);
+  while (remaining > 0) {
+    const c = cells.get(p.pos), k = key(c.q + DIRS[dir][0], c.r + DIRS[dir][1]);
+    if (!cells.has(k)) { out = true; break; }
+    p.pos = k; remaining--; renderTokens(); await sleep(230);
+    if (cells.get(k).type === 'q') {
+      const t = await drawCard(p, '', remaining);
+      if (t === 'electron' && remaining > 0) dir = await electronRoll(p, remaining) - 1;
+    }
+  }
+  if (out) {
+    const c = cells.get(p.pos), v = DIR_VEC[dir];
+    p.out = true;
+    tokenEls[p.i].style.transform = `translate(${c.x + v.x * S * 3}px,${c.y + v.y * S * 3}px)`;
+    tokenEls[p.i].style.opacity = 0;
+    log(`¡${p.name} sale del Sol y gana!`);
+    G.phase = 'over'; G.busy = false; updateUI();
+    await sleep(500);
+    $('winText').textContent = `¡${p.name} escapó del Sol!`;
+    $('win').classList.add('show');
+    return true;
+  }
+  if (cells.get(p.pos).type === 'atom') await absorb(p, 'cae en');
+  await resolvePending();
+  updateUI();
+  return false;
+}
+
+async function convection() {
+  const moves = [];
+  for (const p of G.players) {
+    if (p.out) continue;
+    const c = cells.get(p.pos);
+    if (c.type !== 'arrow') continue;
+    const [dq, dr] = DIRS[c.dir], k = key(c.q + dq, c.r + dr);
+    if (cells.has(k)) moves.push([p, k]);
+  }
+  if (!moves.length) return;
+  await sleep(200);
+  for (const [p, k] of moves) p.pos = k;
+  renderTokens();
+  log('Convección: ' + moves.map(([p]) => p.name).join(', ') + ' se mueve(n) 1 casilla.');
+  await sleep(320);
+  for (const [p, k] of moves) {
+    const c = cells.get(k);
+    if (c.type === 'q') await drawCard(p, ' (arrastrado por convección)');
+    if (c.type === 'atom') await absorb(p, 'es arrastrado a');
+  }
+  await resolvePending();
+  updateUI();
+}
+
+async function endTurn() {
+  await convection();
+  const n = G.players.length;
+  while (true) {
+    G.turn = (G.turn + 1) % n;
+    const p = cur();
+    if (p.skip) {
+      p.skip = false;
+      log(`${p.name} pierde este turno (átomo).`);
+      toast(`${p.name} pierde este turno`);
+      updateUI(); await sleep(600);
+      await convection();
+      continue;
+    }
+    break;
+  }
+  G.phase = 'roll'; G.dice = { m: null, d: null }; G.reroll = false;
+}
+
+// ---------- Configuración / inicio ----------
+function buildNameInputs() {
+  const n = +$('nPlayers').value, box = $('names');
+  const old = [...box.querySelectorAll('input')].map(i => i.value);
+  box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<span class="dot" style="background:${COLORS[i]}"></span><input type="text" maxlength="14">`;
+    row.querySelector('input').value = old[i] || 'Jugador ' + (i + 1);
+    box.appendChild(row);
+  }
+}
+function startGame() {
+  const names = [...$('names').querySelectorAll('input')].map((inp, i) => inp.value.trim() || 'Jugador ' + (i + 1));
+  G = { players: names.map((name, i) => ({ i, name, color: COLORS[i], pos: key(0, 0), skip: false, hand: [], slowed: false, out: false })),
+        turn: 0, phase: 'roll', dice: { m: null, d: null }, reroll: false, busy: false,
+        deck: newDeck(), pending: [], lastMove: null };
+  const gt = $('tokens'); gt.innerHTML = ''; tokenEls = [];
+  for (const p of G.players) {
+    const g = el('g', { class: 'token' }, gt);
+    el('circle', { class: 'ring', r: 24 }, g);
+    el('circle', { r: 15, fill: p.color, stroke: '#111', 'stroke-width': 3 }, g);
+    el('text', { y: 6, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 800, fill: p.color === '#ffffff' ? '#111' : '#fff' }, g).textContent = p.i + 1;
+    tokenEls.push(g);
+  }
+  for (let i = 0; i < 6; i++) {
+    const p = G.players[i];
+    $('stDot' + i).setAttribute('fill', p ? p.color : 'none');
+    $('stName' + i).textContent = p ? p.name : '';
+  }
+  $('log').innerHTML = '';
+  log('Comienza la partida. Todos parten en el núcleo.');
+  $('setup').style.display = 'none';
+  for (const id of ['game', 'cardsSec', 'playersSec', 'logSec']) $(id).style.display = '';
+  $('btnRestart').style.display = '';
+  $('win').classList.remove('show');
+  updateUI();
+}
+function backToSetup() {
+  $('win').classList.remove('show');
+  if (G && G.busy) return;
+  $('setup').style.display = '';
+  for (const id of ['game', 'cardsSec', 'playersSec', 'logSec']) $(id).style.display = 'none';
+  $('btnRestart').style.display = 'none';
+}
+
+$('nPlayers').onchange = buildNameInputs;
+$('btnStart').onclick = startGame;
+$('btnRoll').onclick = roll;
+$('rrM').onclick = () => reroll('m');
+$('rrD').onclick = () => reroll('d');
+$('btnMove').onclick = doMove;
+$('btnRestart').onclick = backToSetup;
+$('btnAgain').onclick = backToSetup;
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || !G || modalOpen || e.target.tagName === 'INPUT') return;
+  e.preventDefault();
+  if (G.phase === 'roll') roll(); else if (G.phase === 'decide') doMove();
+});
+buildNameInputs();
+$('cardList').innerHTML = Object.values(CARD_TYPES).map(c =>
+  `<div><b style="color:${c.color}">${c.name}</b> <span style="color:#888">(${c.kept ? 'se guarda' : 'inmediata'}, ×${c.count})</span>: ${c.desc}</div>`).join('');
+</script>
+</body>
+</html>
